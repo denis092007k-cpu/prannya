@@ -124,6 +124,11 @@ input{width:100%;padding:11px;margin-top:6px;border:2px solid var(--line);border
 .mstat small{display:block;font-weight:400;opacity:.7;font-size:12px;margin-top:3px}
 .mstat.run{border-left-color:var(--a)}.mstat.free{border-left-color:var(--freeb)}.mstat.pause{border-left-color:#b8921f}
 .mstat.run .ic{background:rgba(31,111,159,.18)}.mstat.free .ic{background:rgba(42,157,111,.2)}.mstat.pause .ic{background:rgba(184,146,31,.25)}
+.mstat{position:relative;overflow:hidden}
+.mstat .fill{position:absolute;left:0;top:0;bottom:0;width:0;z-index:0;transition:width 1s linear;pointer-events:none;border-right:2px solid rgba(255,255,255,.25)}
+.mstat.run .fill{background:linear-gradient(90deg,rgba(31,111,159,.08),rgba(31,111,159,.30))}
+.mstat.pause .fill{background:linear-gradient(90deg,rgba(184,146,31,.10),rgba(184,146,31,.30))}
+.mstat>.ic,.mstat>.tx{position:relative;z-index:1}
 .hrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .bell{position:relative;flex:none;width:46px;height:46px;border-radius:50%;border:2px solid var(--line);background:var(--card);font-size:21px;line-height:1;padding:0;cursor:pointer}
 .bell .bd{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:var(--busyb);color:#fff;font:700 12px/20px system-ui;text-align:center;padding:0 5px}
@@ -744,8 +749,11 @@ setInterval(drawSlots,60000);
 function msFor(mk){const s=MS&&MS[mk];return s&&!s.stale?s:null}
 function msMin(ms){const d=new Date(ms);return d.getHours()*60+d.getMinutes()}
 function busyMin(B){const s=msFor(MK());if(!(s&&(s.state==='run'||s.state==='pause')&&s.finish))return 0;return Math.max(msMin(s.finish),B?shiftAll(B,MK()).end:0)}
+var MSCUR=null;
+function fillPct(s){if(!s||!(s.state==='run'||s.state==='pause')||!s.since||!s.finish)return 0;const tot=s.finish-s.since;if(tot<=0)return 0;return Math.max(3,Math.min(100,Math.round((Date.now()-s.since)/tot*100)))}
 function drawStat(B){
  const el=$('mstat'),s=sel===0?msFor(MK()):null;
+ MSCUR=s&&(s.state==='run'||s.state==='pause')?s:null;
  if(!s){el.hidden=true;return}
  let ic,t,s1='',c;
  const left=s.finish?Math.max(0,Math.round((s.finish-Date.now())/60000)):0;
@@ -755,12 +763,15 @@ function drawStat(B){
  else{c='free';ic='✅';t='Пралка вільна';s1=s.door==='open'?'Двері відкриті, можна забирати речі':'Можна починати прання'}
  el.className='mstat '+c;
  el.innerHTML='<span class="ic"></span><div class="tx"><span class="tt"></span><span class="s1"></span><small></small></div>';
+ const f=document.createElement('span');f.className='fill';el.insertBefore(f,el.firstChild);const pct=fillPct(s);requestAnimationFrame(()=>{f.style.width=pct+'%'});
  el.querySelector('.ic').textContent=ic;el.querySelector('.tt').textContent=t;el.querySelector('.s1').textContent=s1;el.querySelector('.s1').hidden=!s1;
  el.querySelector('small').textContent='Дані пралки, оновлено '+fmt(msMin(s.t));
  const sa=(B&&(s.state==='run'||s.state==='pause'))?shiftAll(B,MK()):null;
  if(sa&&sa.end>sa.fin){const x=document.createElement('span');x.className='s1';x.textContent='З урахуванням записів зайнята до '+fmt(sa.end);el.querySelector('.s1').after(x)}
  el.hidden=false;
 }
+// плавне «доливання води» між оновленнями: раз на 10 с підтягуємо рівень за відомими часами
+setInterval(()=>{const el=$('mstat');if(el&&!el.hidden&&MSCUR){const f=el.querySelector('.fill');if(f)f.style.width=fillPct(MSCUR)+'%'}},10000);
 /* ===== Сповіщення з програми (дзвіночок) ===== */
 let INBOX=[];
 function seenT(){return +(ls.get('inboxSeen')||0)}

@@ -1,5 +1,5 @@
 /* Прання: офлайн-кеш і нагадування */
-const C = 'prannya-v3';
+const C = 'prannya-v4';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => c.addAll(SHELL)).catch(() => {}).then(() => self.skipWaiting()));
@@ -34,12 +34,20 @@ self.addEventListener('push', e => {
   e.waitUntil(self.registration.showNotification(d.title || 'Прання', {
     body: d.body || '', icon: 'icon-192.png', badge: 'icon-192.png',
     tag: d.tag || 'prannya', renotify: true,
-    data: { url: (typeof d.url === 'string' && /^https:\/\/prannya-push\.xeufqs\.workers\.dev\//.test(d.url)) ? d.url : './' }
+    data: { tok: !!d.tok, url: (typeof d.url === 'string' && /^https:\/\/prannya-push\.xeufqs\.workers\.dev\//.test(d.url)) ? d.url : './' }
   }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const to = (e.notification.data && e.notification.data.url) || './';
+  const data = e.notification.data || {};
+  if (data.tok) {                                   // токен: відкриваємо вікно оновлення прямо в програмі
+    e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(ws => {
+      for (const w of ws) if ('focus' in w) { try { w.postMessage({ tok: true }); } catch (_) {} return w.focus(); }
+      return clients.openWindow('./?tok=1');
+    }));
+    return;
+  }
+  const to = data.url || './';
   if (to !== './') { e.waitUntil(clients.openWindow(to)); return; }
   e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(ws => {
     for (const w of ws) if ('focus' in w) return w.focus();

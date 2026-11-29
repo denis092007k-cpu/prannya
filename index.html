@@ -56,6 +56,17 @@ input{width:100%;padding:11px;margin-top:6px;border:2px solid var(--line);border
 .gbtn .gi svg{width:100%;height:100%}
 .who{display:none;justify-content:space-between;align-items:center;gap:8px;font-size:14px;font-weight:700}
 .lnk{padding:8px 12px;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font:inherit;font-size:13px;font-weight:700;flex:0 0 auto}
+#fbbtn{display:block;width:100%;margin:14px 0 0;padding:12px;border:2px dashed var(--line);background:var(--card);color:var(--ink);border-radius:12px;font:inherit;font-weight:700;font-size:14px}
+.fbtabs{display:flex;gap:8px;margin-bottom:10px}
+.fbtabs .fbtab{flex:1;padding:9px;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font:inherit;font-weight:700}
+.fbtabs .fbtab.on{border-color:var(--a);background:var(--a);color:#fff}
+#fbtext{width:100%;box-sizing:border-box;padding:11px;border:2px solid var(--line);border-radius:10px;font:inherit;background:var(--bg);color:var(--ink);resize:vertical;min-height:90px}
+#fbsend{width:100%;margin-top:8px;padding:13px;border:0;border-radius:12px;background:var(--freeb);color:#fff;font-weight:800;font:inherit}
+#fbout{margin-top:8px;font-weight:700;text-align:center}
+#fblist-btn{width:100%;margin-top:12px;padding:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font:inherit;font-weight:700;font-size:13px}
+.fblist{margin-top:8px;max-height:42vh;overflow:auto}
+.fbi{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px}
+.fbih{font-size:12px;opacity:.7;font-weight:700;margin-bottom:2px}
 .lnk.pri{background:var(--a);border-color:var(--a);color:#fff}
 .net{background:var(--mine);border:2px solid #b8921f;border-radius:10px;padding:12px;font-weight:700;font-size:14px;line-height:1.4;margin-bottom:10px}
 .upd{font-size:13px;font-weight:700;opacity:.7;margin:0 0 8px}
@@ -243,6 +254,17 @@ input{width:100%;padding:11px;margin-top:6px;border:2px solid var(--line);border
 <div class="net" id="net" hidden>⏳ Зараз багато людей одночасно. Розклад з'явиться сам за хвилину, не закривай сторінку.</div>
 <div id="slots"></div>
 <div class="msg" id="msg" role="status"></div>
+<button class="fbbtn" id="fbbtn">💡 Знайшов баг або маєш ідею? Напиши →</button>
+
+<div class="ov" id="fov"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="fdlg-h">
+ <h2 id="fdlg-h">💡 Баг або ідея</h2>
+ <div class="fbtabs"><button class="fbtab on" id="fbt-bug" data-k="bug">🐞 Баг</button><button class="fbtab" id="fbt-idea" data-k="idea">💡 Ідея</button></div>
+ <textarea id="fbtext" placeholder="Опиши, що не так або що хочеш додати…"></textarea>
+ <button id="fbsend">Надіслати</button><div id="fbout"></div>
+ <button id="fblist-btn" hidden>📋 Переглянути всі (адмін)</button>
+ <div class="fblist" id="fblist"></div>
+ <div class="row"><button class="no" id="fdlg-x">Закрити</button></div>
+</div></div>
 
 <div class="ov" id="ov"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-h">
  <h2 id="dlg-h">Скасувати запис?</h2>
@@ -712,7 +734,7 @@ else{
  document.addEventListener('visibilitychange',()=>{if(document.hidden)goOff();else goOn()});
  ['pointerdown','touchstart','keydown','scroll'].forEach(ev=>window.addEventListener(ev,goOn,{passive:true}));
  goOn();
- firebase.auth().onAuthStateChanged(u=>{USER=u;updAuth();cleanOld();syncPush();fetchInbox();regAdmin();drawTok()});
+ firebase.auth().onAuthStateChanged(u=>{USER=u;updAuth();cleanOld();syncPush();fetchInbox();regAdmin();drawTok();tryTok()});
  db.ref('.info/connected').on('value',s=>{conn=!!s.val();netCheck()});
  db.ref('slots').on('value',snap=>{data=snap.val()||{};loaded=true;ls.set('slotsCache',JSON.stringify(data));drawSlots();cleanOld()},e=>say('Немає доступу до бази: '+e.message,true));
 }
@@ -747,9 +769,14 @@ function drawBell(){
  bd.hidden=!n;bd.textContent=n>9?'9+':String(n);
 }
 function isAdm(){return !!(USER&&ls.get('admReg')===USER.uid)}
+// відкрити вікно токена, коли зайшли з пуша про токен (?tok=1 / #tok) або сигнал від service worker
+let TOKWANT=false;
+try{const q=new URLSearchParams(location.search);if(q.get('tok')==='1'||location.hash==='#tok'){TOKWANT=true;history.replaceState(null,'',location.pathname)}}catch(e){}
+function tryTok(){if(!TOKWANT)return;if(isAdm()){TOKWANT=false;try{openTok()}catch(e){}}}
+if(navigator.serviceWorker)navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.tok){TOKWANT=true;tryTok()}});
 async function regAdmin(key){
  if(!USER||(!key&&(String(USER.email||'').toLowerCase()!=='xeufqs@gmail.com'||isAdm())))return false;
- try{const token=await USER.getIdToken();const r=await fetch(PUSH_URL+'/adm',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({token:token,key:key||''})});const j=await r.json();if(j&&j.ok){ls.set('admReg',USER.uid);drawTok();drawDays();return true}}catch(e){}
+ try{const token=await USER.getIdToken();const r=await fetch(PUSH_URL+'/adm',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({token:token,key:key||''})});const j=await r.json();if(j&&j.ok){ls.set('admReg',USER.uid);drawTok();drawDays();tryTok();return true}}catch(e){}
  return false
 }
 let TOKEXP=null;
@@ -792,6 +819,37 @@ $('tdlg-x').onclick=()=>{$('tov').style.display='none'};
 $('tov').onclick=e=>{if(e.target===$('tov'))$('tov').style.display='none'};
 $('tpaste').onclick=()=>{if(!navigator.clipboard||!navigator.clipboard.readText){$('tman').style.display='block';$('tin').focus();return}navigator.clipboard.readText().then(saveTok).catch(()=>{$('tman').style.display='block';$('tin').focus()})};
 $('tsave').onclick=()=>saveTok($('tin').value);
+// ---- вікно «баг / ідея» ----
+let FBKIND='bug';
+$('fbbtn').onclick=()=>{$('fbout').textContent='';$('fbtext').value='';$('fblist').innerHTML='';$('fblist-btn').hidden=!isAdm();$('fov').style.display='flex'};
+$('fdlg-x').onclick=()=>{$('fov').style.display='none'};
+$('fov').onclick=e=>{if(e.target===$('fov'))$('fov').style.display='none'};
+document.querySelectorAll('.fbtab').forEach(b=>b.onclick=()=>{FBKIND=b.dataset.k;document.querySelectorAll('.fbtab').forEach(x=>x.classList.toggle('on',x===b))});
+$('fbsend').onclick=async()=>{
+ const text=$('fbtext').value.trim();
+ if(text.length<2){$('fbout').style.color='var(--busyb)';$('fbout').textContent='Напиши хоч кілька слів 🙂';return}
+ $('fbout').style.color='';$('fbout').textContent='Надсилаю…';
+ const body={name:($('nm').value.trim()||'Анонім'),kind:FBKIND,text:text};
+ try{if(USER){try{body.token=await USER.getIdToken()}catch(e){}}
+  const r=await fetch(PUSH_URL+'/fb',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)});
+  const j=await r.json();
+  if(j&&j.ok){$('fbout').style.color='var(--freeb)';$('fbout').textContent='✓ Дякую! Передав Денису.';$('fbtext').value=''}
+  else{$('fbout').style.color='var(--busyb)';$('fbout').textContent='Не вдалося надіслати. Спробуй ще раз.'}
+ }catch(e){$('fbout').style.color='var(--busyb)';$('fbout').textContent='Немає зв\'язку. Спробуй ще раз.'}
+};
+$('fblist-btn').onclick=async()=>{
+ $('fblist').textContent='Завантажую…';
+ try{const token=USER?await USER.getIdToken():'';
+  const r=await fetch(PUSH_URL+'/fblist',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({token:token})});
+  const j=await r.json();
+  if(!j||!j.ok){$('fblist').textContent='Немає доступу.';return}
+  if(!j.items.length){$('fblist').textContent='Поки порожньо.';return}
+  $('fblist').innerHTML='';
+  j.items.forEach(it=>{const d=document.createElement('div');d.className='fbi';
+   const h=document.createElement('div');h.className='fbih';h.textContent=(it.kind==='idea'?'💡 ':'🐞 ')+it.name+' · '+ago(it.t);
+   const t=document.createElement('div');t.textContent=it.text;d.appendChild(h);d.appendChild(t);$('fblist').appendChild(d)});
+ }catch(e){$('fblist').textContent='Помилка.'}
+};
 $('admb').onclick=async()=>{const k=prompt('Ключ доступу адміністратора');if(!k)return;$('admo').textContent='Зачекай…';const ok=await regAdmin(k.trim());$('admo').textContent=ok?'✓ Готово. Нагадування про токен приходитимуть на цей акаунт.':'Не вийшло: перевір ключ.';$('admb').hidden=ok};
 async function fetchInbox(){
  if(!USER){INBOX=[];drawBell();return}

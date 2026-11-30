@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Запис на прання</title>
 <meta name="theme-color" content="#1f6f9f">
-<meta name="description" content="Запис курсантів на прання: 2 пралки для хлопців і 2 для дівчат.">
+<meta name="description" content="Запис курсантів на прання і сушку: 2 пралки для хлопців, 2 для дівчат і 2 сушки.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://www.gstatic.com">
 <link rel="preconnect" href="https://prannya-d1864-default-rtdb.firebaseio.com">
@@ -19,8 +19,10 @@
 :root{--bg:#eef3f6;--ink:#14293a;--card:#fff;--free:#d9f0e3;--freeb:#2a9d6f;--busy:#f6dcd5;--busyb:#c8553d;--mine:#fde9a8;--a:#1f6f9f;--line:#cbd7df}
 body[data-m=m]{--fbg:var(--free);--fb:var(--freeb);--bbg:var(--busy);--bb:var(--busyb);--mc:#1f6f9f;--selbg:#1f6f9f}
 body[data-m=f]{--fbg:#fde4f0;--fb:#d6529a;--bbg:#f3a9cc;--bb:#c23585;--mc:#d6529a;--selbg:#d6529a;--bg:#fcebf4}
+body[data-m=d]{--fbg:#fff1d6;--fb:#c97a10;--bbg:#f6d3a8;--bb:#b4530e;--mc:#c97a10;--selbg:#c97a10;--bg:#fbf3e6}
 @media (prefers-color-scheme:dark){:root{--bg:#10191f;--ink:#e6eef3;--card:#1b2830;--free:#1d3a2e;--busy:#43241d;--mine:#4a4020;--a:#6fb1d6;--line:#34444e}
-body[data-m=f]{--fbg:#35192a;--fb:#ee7ab8;--bbg:#6b2b52;--bb:#ee7ab8;--mc:#ee7ab8;--selbg:#d6529a;--bg:#1f121a}}
+body[data-m=f]{--fbg:#35192a;--fb:#ee7ab8;--bbg:#6b2b52;--bb:#ee7ab8;--mc:#ee7ab8;--selbg:#d6529a;--bg:#1f121a}
+body[data-m=d]{--fbg:#3a2a12;--fb:#f0a840;--bbg:#5a3818;--bb:#f0a840;--mc:#f0a840;--selbg:#c97a10;--bg:#1d160c}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;max-width:520px;margin:0 auto;padding:16px 16px 100px;padding-top:max(16px,env(safe-area-inset-top))}
 h1{font-size:24px;margin:4px 0 4px}
@@ -86,6 +88,8 @@ input{width:100%;padding:11px;margin-top:6px;border:2px solid var(--line);border
 
 .mach button.on{background:var(--ink);color:var(--bg)}
 .mach button[data-m=f].on{background:#d6529a;border-color:#d6529a;color:#fff}
+.mach button[data-m=d].on{background:#c97a10;border-color:#c97a10;color:#fff}
+#mach button{font-size:15px;padding:11px 6px;line-height:1.2}
 .mach.pr button.on{background:var(--mc);border-color:var(--mc);color:#fff}
 .slot{display:flex;justify-content:space-between;align-items:center;width:100%;gap:8px;padding:12px;margin-bottom:8px;border-radius:10px;border:2px solid;font:inherit;text-align:left;color:var(--ink)}
 .slot .t{font-weight:700;white-space:nowrap}
@@ -213,7 +217,7 @@ input{width:100%;padding:11px;margin-top:6px;border:2px solid var(--line);border
 <body data-m="m">
 <div class="hrow"><h1>Запис на прання</h1><button class="bell" id="bell" aria-label="Сповіщення">🔔<span class="bd" id="bd" hidden></span></button></div>
 <button class="tokb" id="tokb" hidden></button>
-<p class="sub">Обери пралку й день, потім натисни початок і кінець часу (наприклад 13:30 і 14:30 = з 13:30 до 15:00). Один слот = 30 хв.</p>
+<p class="sub">Обери пралку й день, потім натисни початок і кінець часу <span id="stepT">(наприклад 13:30 і 14:30 = з 13:30 до 15:00). Один слот = 30 хв.</span></p>
 
 <div class="inst" id="inst" role="region" aria-label="Встановлення">
  <img src="icon-192.png" alt="">
@@ -251,10 +255,11 @@ input{width:100%;padding:11px;margin-top:6px;border:2px solid var(--line);border
 <div class="mach" id="mach" role="group" aria-label="Прання">
  <button data-m="m">Прання хлопців</button>
  <button data-m="f">Прання дівчат</button>
+ <button data-m="d">Сушка</button>
 </div>
 <div class="mach pr" id="pr" role="group" aria-label="Пралка">
- <button data-p="1">Пралка 1<small class="loc">(біля входу)</small><small id="pc1"></small></button>
- <button data-p="2">Пралка 2<small class="loc">(біля вікна)</small><small id="pc2"></small></button>
+ <button data-p="1"><span class="nm">Пралка 1</span><small class="loc">(біля входу)</small><small id="pc1"></small></button>
+ <button data-p="2"><span class="nm">Пралка 2</span><small class="loc">(біля вікна)</small><small id="pc2"></small></button>
 </div>
 <div class="mstat" id="mstat" hidden></div>
 <div class="days" id="days"></div>
@@ -327,7 +332,8 @@ const PUSH_URL="https://prannya-push.xeufqs.workers.dev";
 const VAPID_PUB="BKNKwGZ6_owyucUHiAOggVUiDLTF-0t37zHuMMA0AZU2nKx0qbfuWD0mhRvyIHL91IzP7vQxkA2drPikSnAv4os";
 /* ====================================== */
 
-const STEP=30;
+let STEP=30; // крок поточного екрана: пралки 30 хв, сушки 60 хв
+function stepOf(mk){return mk&&mk[0]==='d'?60:30}
 const OPEN=6*60+30,CLOSE=21*60; // запис з 06:30 до 21:00
 const DAYS=3;
 function nDays(){return isAdm()?4:3}
@@ -339,14 +345,17 @@ let sel=0,data={},db=null,USER=null,pick=null,busyBook=false,loaded=false,conn=f
 try{const c=JSON.parse(ls.get('slotsCache')||'null');if(c&&typeof c==='object'){data=c;cached=true}}catch(e){}
 /* якщо база не відповідає 6 с (забагато людей одночасно) — показуємо напис */
 function netCheck(){clearTimeout(netT);if(conn||!db){$('net').hidden=true;return}netT=setTimeout(()=>{if(!conn&&online)$('net').hidden=false},12000)}
-let M=ls.get('mach')==='f'?'f':'m';
+let M=['m','f','d'].includes(ls.get('mach'))?ls.get('mach'):'m';
 let P=ls.get('pr')==='2'?'2':'1';
-const MN={m:'Хлопці',f:'Дівчата'};
+const MN={m:'Хлопці',f:'Дівчата',d:'Сушка'};
 const MK=()=>M+P;
-const LOC={m:{'1':'біля входу','2':'біля вікна'},f:{'1':'біля дверей №1','2':'біля дверей №2'}};
-function machName(mk){const p=mk[1]||'1';return MN[mk[0]]+', пралка '+p+' ('+LOC[mk[0]][p]+')'}
-function drawMach(){document.body.dataset.m=M;
- document.querySelectorAll('#pr button').forEach(b=>{b.querySelector('.loc').textContent='('+LOC[M][b.dataset.p]+')'});
+const LOC={m:{'1':'біля входу','2':'біля вікна'},f:{'1':'біля дверей №1','2':'біля дверей №2'},d:{'1':'біля дверей','2':'біля вікна'}};
+const isDry=mk=>(mk||MK())[0]==='d';
+const DEV=mk=>isDry(mk)?'Сушка':'Пралка',dev=mk=>isDry(mk)?'сушка':'пралка';
+function machName(mk){const p=mk[1]||'1';return isDry(mk)?'Сушка '+p+' ('+LOC.d[p]+')':MN[mk[0]]+', пралка '+p+' ('+LOC[mk[0]][p]+')'}
+function drawMach(){document.body.dataset.m=M;STEP=stepOf(MK());
+ $('stepT').textContent=isDry()?'(наприклад 13:30 і 14:30 = з 13:30 до 15:30). Один слот = 1 год.':'(наприклад 13:30 і 14:30 = з 13:30 до 15:00). Один слот = 30 хв.';
+ document.querySelectorAll('#pr button').forEach(b=>{b.querySelector('.nm').textContent=DEV()+' '+b.dataset.p;b.querySelector('.loc').textContent='('+LOC[M][b.dataset.p]+')'});
  document.querySelectorAll('#mach button').forEach(b=>b.classList.toggle('on',b.dataset.m===M));
  document.querySelectorAll('#pr button').forEach(b=>b.classList.toggle('on',b.dataset.p===P))}
 document.querySelectorAll('#mach button').forEach(b=>b.onclick=()=>{M=b.dataset.m;ls.set('mach',M);pick=null;drawMach();drawSlots()});
@@ -384,12 +393,13 @@ function build(){
   let mach=parts[0];const dk=parts[1],suf=parts[2];
   if(mach==='m'||mach==='f')mach+='1';
   let starts=[];
-  if(suf.length<=2){const h=parseInt(suf,10);if(isNaN(h))return;for(let i=0;i<4;i++)starts.push(h*60+i*STEP)}
+  const st=stepOf(mach);
+  if(suf.length<=2){const h=parseInt(suf,10);if(isNaN(h))return;for(let i=0;i<4;i++)starts.push(h*60+i*30)}
   else{const m=parseInt(suf.slice(0,2),10)*60+parseInt(suf.slice(2),10);if(isNaN(m))return;starts.push(m)}
   const gid=suf.length<=2?'L'+k:mach+'_'+dk+'_'+(s.uid||'')+(s.hold?'_H':'')+'_'+(s.ts||k);
   const g=groups[gid]||(groups[gid]={keys:[],a:1e9,b:0,dk:dk,mach:mach,uid:s.uid,hold:!!s.hold});
   g.keys.push(k);
-  starts.forEach(m=>{slots[mach+'_'+dk+'_'+m]={s:s,gid:gid};g.a=Math.min(g.a,m);g.b=Math.max(g.b,m+STEP)});
+  starts.forEach(m=>{slots[mach+'_'+dk+'_'+m]={s:s,gid:gid};g.a=Math.min(g.a,m);g.b=Math.max(g.b,m+st)});
  });
  return{slots,groups};
 }
@@ -403,7 +413,8 @@ function drawDays(){
 function nowMin(){const n=new Date();return n.getHours()*60+n.getMinutes()}
 function freeCount(B,mk,dk){
  const nm=nowMin();let c=0;
- for(let m=OPEN;m<CLOSE;m+=STEP){if(sel===0&&nm>=m+STEP)continue;if(!B.slots[mk+'_'+dk+'_'+m])c++}
+ const st=stepOf(mk);
+ for(let m=OPEN;m+st<=CLOSE;m+=st){if(sel===0&&nm>=m+st)continue;if(!B.slots[mk+'_'+dk+'_'+m])c++}
  return c;
 }
 function slotsWord(n){const a=n%10,b=n%100;return n+' '+(a===1&&b!==11?'вільний':a>=2&&a<=4&&(b<12||b>14)?'вільні':'вільних')}
@@ -415,7 +426,7 @@ function drawSlots(){
  const dk=dayKey(sel),nowM=nowMin(),mk=MK();
  const B=build();let firstFree=null;const busyUntil=sel===0?busyMin(B):0;const SH=sel===0?shiftAll(B,mk):null;drawStat(B);
  for(const p of ['1','2'])$('pc'+p).textContent=slotsWord(freeCount(B,M+p,dk));
- for(let m=OPEN;m<CLOSE;m+=STEP){
+ for(let m=OPEN;m+STEP<=CLOSE;m+=STEP){
   const e=m+STEP;
   const e0=B.slots[mk+'_'+dk+'_'+m];
   const past=sel===0&&nowM>=e;
@@ -426,12 +437,12 @@ function drawSlots(){
    b.className='slot '+(mine?'mine':'busy')+(past?' past':'');
    b.innerHTML='<span class="t">'+time+'</span><span class="w"></span>';
    const sg=SH&&!e0.s.hold?SH.map.get(B.groups[e0.gid]):null;const shT=sg&&!sg.bump&&m===B.groups[e0.gid].a?' · ⏳ '+fmt(sg.start)+'–'+fmt(sg.start+(B.groups[e0.gid].b-B.groups[e0.gid].a)):sg&&sg.bump&&m===B.groups[e0.gid].a?' · ⏳ на завтра':'';
-   b.querySelector('.w').textContent=(e0.s.hold?(mine?'↩ резерв (твій): повернеться, якщо пралка звільниться':'🔒 зарезервовано'):mine?'✓ '+e0.s.name+' (твій)':(e0.s.name||'без імені'))+shT;
+   b.querySelector('.w').textContent=(e0.s.hold?(mine?'↩ резерв (твій): повернеться, якщо '+dev()+' звільниться':'🔒 зарезервовано'):mine?'✓ '+e0.s.name+' (твій)':(e0.s.name||'без імені'))+shT;
    b.onclick=()=>{if(past)say('Цей час уже минув: '+(e0.s.name||'без імені'));else if(mine)askCancel(B.groups[e0.gid]);else say('Цей час зайнятий: '+(e0.s.name||'без імені'),true)};
   }else{
    const on=pick&&m>=pick.a&&m<=pick.b;
    b.className='slot free'+(on?' sel':'')+(past?' past':'');
-   b.innerHTML='<span class="t">'+time+'</span><span class="w">'+(on?'✓ обрано':(busyUntil&&m<busyUntil&&!past?'вільно · пралка зайнята до '+fmt(busyUntil):'вільно'))+'</span>';
+   b.innerHTML='<span class="t">'+time+'</span><span class="w">'+(on?'✓ обрано':(busyUntil&&m<busyUntil&&!past?'вільно · '+dev()+' зайнята до '+fmt(busyUntil):'вільно'))+'</span>';
    b.onclick=()=>tap(m,past,B);
    if(!past&&firstFree===null)firstFree=b;
   }
@@ -461,7 +472,7 @@ function drawMine(B){
   const go=document.createElement('button');go.className='go';
   go.innerHTML='<b></b><span></span>';
   go.querySelector('b').textContent=(off===0?'Сьогодні':off===1?'Завтра':shortDate(g.dk))+', '+fmt(g.a)+' – '+fmt(g.b);
-  go.querySelector('span').textContent=machName(g.mach)+(g.hold?' · резерв: повернеться, якщо пралка звільниться вчасно':'');
+  go.querySelector('span').textContent=machName(g.mach)+(g.hold?' · резерв: повернеться, якщо '+dev(g.mach)+' звільниться вчасно':'');
   go.onclick=()=>{if(off>=0&&off<nDays()){sel=off;M=g.mach[0];P=g.mach[1];ls.set('mach',M);ls.set('pr',P);pick=null;lastView='';drawMach();drawDays();drawSlots();$('mach').scrollIntoView({behavior:'smooth'})}};
   const x=document.createElement('button');x.className='lnk';x.textContent='Скасувати';x.onclick=()=>askCancel(g);
   row.appendChild(go);row.appendChild(x);l.appendChild(row);
@@ -469,7 +480,7 @@ function drawMine(B){
   if(di){
    const w=document.createElement('div');w.className='mw';
    const st=msFor(g.mach),len=g.b-g.a;
-   w.textContent='⏳ Пралка '+(st&&st.state==='pause'?'на паузі':'ще працює')+', вільна орієнтовно о '+fmt(di.fin)+'. '+(di.bump?'Це надто пізно: твій запис буде автоматично перенесено на завтра.':'Твоє прання зсувається: '+fmt(di.start)+' – '+fmt(di.start+len)+' (було '+fmt(g.a)+' – '+fmt(g.b)+').');
+   w.textContent='⏳ '+DEV(g.mach)+' '+(st&&st.state==='pause'?'на паузі':'ще працює')+', вільна орієнтовно о '+fmt(di.fin)+'. '+(di.bump?'Це надто пізно: твій запис буде автоматично перенесено на завтра.':'Твоє прання зсувається: '+fmt(di.start)+' – '+fmt(di.start+len)+' (було '+fmt(g.a)+' – '+fmt(g.b)+').');
    l.appendChild(w);
   }
  });
@@ -766,14 +777,14 @@ function drawStat(B){
  let ic,t,s1='',c;
  const left=s.finish?Math.max(0,Math.round((s.finish-Date.now())/60000)):0;
  const lt=left>=60?Math.floor(left/60)+' год '+(left%60?left%60+' хв':''):left+' хв';
- if(s.state==='run'){c='run';ic='🫧';t='Пралка працює';if(s.finish)s1='Звільниться о '+fmt(msMin(s.finish))+' · ще '+lt}
- else if(s.state==='pause'){c='pause';ic='⏸';t='Пралка на паузі';if(s.finish)s1='Орієнтовно звільниться о '+fmt(msMin(s.finish))}
- else{c='free';ic='✅';t='Пралка вільна';s1=s.door==='open'?'Двері відкриті, можна забирати речі':'Можна починати прання'}
+ if(s.state==='run'){c='run';ic=isDry()?'🌀':'🫧';t=DEV()+' працює';if(s.finish)s1='Звільниться о '+fmt(msMin(s.finish))+' · ще '+lt}
+ else if(s.state==='pause'){c='pause';ic='⏸';t=DEV()+' на паузі';if(s.finish)s1='Орієнтовно звільниться о '+fmt(msMin(s.finish))}
+ else{c='free';ic='✅';t=DEV()+' вільна';s1=s.door==='open'?'Двері відкриті, можна забирати речі':isDry()?'Можна починати сушку':'Можна починати прання'}
  el.className='mstat '+c;
  el.innerHTML='<span class="ic"></span><div class="tx"><span class="tt"></span><span class="s1"></span><small></small></div>';
  const f=document.createElement('span');f.className='fill';el.insertBefore(f,el.firstChild);const pct=fillPct(s);requestAnimationFrame(()=>{f.style.width=pct+'%'});
  el.querySelector('.ic').textContent=ic;el.querySelector('.tt').textContent=t;el.querySelector('.s1').textContent=s1;el.querySelector('.s1').hidden=!s1;
- el.querySelector('small').textContent='Дані пралки, оновлено '+fmt(msMin(s.t));
+ el.querySelector('small').textContent=(isDry()?'Дані сушки, оновлено ':'Дані пралки, оновлено ')+fmt(msMin(s.t));
  const sa=(B&&(s.state==='run'||s.state==='pause'))?shiftAll(B,MK()):null;
  if(sa&&sa.end>sa.fin){const x=document.createElement('span');x.className='s1';x.textContent='З урахуванням записів зайнята до '+fmt(sa.end);el.querySelector('.s1').after(x)}
  el.hidden=false;

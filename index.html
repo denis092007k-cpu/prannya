@@ -19,10 +19,10 @@
 :root{--bg:#eef3f6;--ink:#14293a;--card:#fff;--free:#d9f0e3;--freeb:#2a9d6f;--busy:#f6dcd5;--busyb:#c8553d;--mine:#fde9a8;--a:#1f6f9f;--line:#cbd7df}
 body[data-m=m]{--fbg:var(--free);--fb:var(--freeb);--bbg:var(--busy);--bb:var(--busyb);--mc:#1f6f9f;--selbg:#1f6f9f}
 body[data-m=f]{--fbg:#fde4f0;--fb:#d6529a;--bbg:#f3a9cc;--bb:#c23585;--mc:#d6529a;--selbg:#d6529a;--bg:#fcebf4}
-body[data-m=d]{--fbg:#fff1d6;--fb:#c97a10;--bbg:#f6d3a8;--bb:#b4530e;--mc:#c97a10;--selbg:#c97a10;--bg:#fbf3e6}
+body[data-m=d],body[data-m=g]{--fbg:#fff1d6;--fb:#c97a10;--bbg:#f6d3a8;--bb:#b4530e;--mc:#c97a10;--selbg:#c97a10;--bg:#fbf3e6}
 @media (prefers-color-scheme:dark){:root{--bg:#10191f;--ink:#e6eef3;--card:#1b2830;--free:#1d3a2e;--busy:#43241d;--mine:#4a4020;--a:#6fb1d6;--line:#34444e}
 body[data-m=f]{--fbg:#35192a;--fb:#ee7ab8;--bbg:#6b2b52;--bb:#ee7ab8;--mc:#ee7ab8;--selbg:#d6529a;--bg:#1f121a}
-body[data-m=d]{--fbg:#3a2a12;--fb:#f0a840;--bbg:#5a3818;--bb:#f0a840;--mc:#f0a840;--selbg:#c97a10;--bg:#1d160c}}
+body[data-m=d],body[data-m=g]{--fbg:#3a2a12;--fb:#f0a840;--bbg:#5a3818;--bb:#f0a840;--mc:#f0a840;--selbg:#c97a10;--bg:#1d160c}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;max-width:520px;margin:0 auto;padding:16px 16px 100px;padding-top:max(16px,env(safe-area-inset-top))}
 h1{font-size:24px;margin:4px 0 4px}
@@ -87,9 +87,9 @@ input{width:100%;padding:11px;margin-top:6px;border:2px solid var(--line);border
 :focus-visible{outline:3px solid var(--a);outline-offset:2px}
 
 .mach button.on{background:var(--ink);color:var(--bg)}
-.mach button[data-m=f].on{background:#d6529a;border-color:#d6529a;color:#fff}
-.mach button[data-m=d].on{background:#c97a10;border-color:#c97a10;color:#fff}
-#mach button{font-size:15px;padding:11px 6px;line-height:1.2}
+.mach button[data-g=f].on{background:#d6529a;border-color:#d6529a;color:#fff}
+.mach.kind button{padding:9px 6px;font-size:15px;border-color:var(--line)}
+.mach.kind button[data-k=d].on{background:#c97a10;border-color:#c97a10;color:#fff}
 .mach.pr button.on{background:var(--mc);border-color:var(--mc);color:#fff}
 .slot{display:flex;justify-content:space-between;align-items:center;width:100%;gap:8px;padding:12px;margin-bottom:8px;border-radius:10px;border:2px solid;font:inherit;text-align:left;color:var(--ink)}
 .slot .t{font-weight:700;white-space:nowrap}
@@ -253,9 +253,12 @@ input{width:100%;padding:11px;margin-top:6px;border:2px solid var(--line);border
 </div>
 
 <div class="mach" id="mach" role="group" aria-label="Прання">
- <button data-m="m">Прання хлопців</button>
- <button data-m="f">Прання дівчат</button>
- <button data-m="d">Сушка</button>
+ <button data-g="m">Хлопці</button>
+ <button data-g="f">Дівчата</button>
+</div>
+<div class="mach kind" id="kind" role="group" aria-label="Прання чи сушка">
+ <button data-k="w">🧺 Прання</button>
+ <button data-k="d">🌀 Сушка</button>
 </div>
 <div class="mach pr" id="pr" role="group" aria-label="Пралка">
  <button data-p="1"><span class="nm">Пралка 1</span><small class="loc">(біля входу)</small><small id="pc1"></small></button>
@@ -333,7 +336,7 @@ const VAPID_PUB="BKNKwGZ6_owyucUHiAOggVUiDLTF-0t37zHuMMA0AZU2nKx0qbfuWD0mhRvyIHL
 /* ====================================== */
 
 let STEP=30; // крок поточного екрана: пралки 30 хв, сушки 60 хв
-function stepOf(mk){return mk&&mk[0]==='d'?60:30}
+function stepOf(mk){return mk&&(mk[0]==='d'||mk[0]==='g')?60:30}
 const OPEN=6*60+30,CLOSE=21*60; // запис з 06:30 до 21:00
 const DAYS=3;
 function nDays(){return isAdm()?4:3}
@@ -345,20 +348,27 @@ let sel=0,data={},db=null,USER=null,pick=null,busyBook=false,loaded=false,conn=f
 try{const c=JSON.parse(ls.get('slotsCache')||'null');if(c&&typeof c==='object'){data=c;cached=true}}catch(e){}
 /* якщо база не відповідає 6 с (забагато людей одночасно) — показуємо напис */
 function netCheck(){clearTimeout(netT);if(conn||!db){$('net').hidden=true;return}netT=setTimeout(()=>{if(!conn&&online)$('net').hidden=false},12000)}
-let M=['m','f','d'].includes(ls.get('mach'))?ls.get('mach'):'m';
+/* машини: пралки m1,m2 (хлопці), f1,f2 (дівчата); сушки d1,d2 (хлопці), g1,g2 (дівчата) */
+let G=ls.get('gen')||(ls.get('mach')==='f'?'f':'m');if(G!=='f')G='m';
+let K=ls.get('kind')==='d'||ls.get('mach')==='d'?'d':'w';
+const letterOf=(g,k)=>k==='w'?g:(g==='m'?'d':'g');
+let M=letterOf(G,K);
+function setLetter(l){M=l;K=(l==='d'||l==='g')?'d':'w';G=(l==='f'||l==='g')?'f':'m';ls.set('gen',G);ls.set('kind',K)}
 let P=ls.get('pr')==='2'?'2':'1';
-const MN={m:'Хлопці',f:'Дівчата',d:'Сушка'};
+const MN={m:'Хлопці',f:'Дівчата',d:'Хлопці',g:'Дівчата'};
 const MK=()=>M+P;
-const LOC={m:{'1':'біля входу','2':'біля вікна'},f:{'1':'біля дверей №1','2':'біля дверей №2'},d:{'1':'біля дверей','2':'біля вікна'}};
-const isDry=mk=>(mk||MK())[0]==='d';
+const LOC={m:{'1':'біля входу','2':'біля вікна'},f:{'1':'біля дверей №1','2':'біля дверей №2'},d:{'1':'біля дверей','2':'біля вікна'},g:{'1':'у дівчат','2':'у дівчат'}};
+const isDry=mk=>{const c=(mk||MK())[0];return c==='d'||c==='g'};
 const DEV=mk=>isDry(mk)?'Сушка':'Пралка',dev=mk=>isDry(mk)?'сушка':'пралка';
-function machName(mk){const p=mk[1]||'1';return isDry(mk)?'Сушка '+p+' ('+LOC.d[p]+')':MN[mk[0]]+', пралка '+p+' ('+LOC[mk[0]][p]+')'}
+function machName(mk){const p=mk[1]||'1',c=mk[0];return MN[c]+', '+dev(mk)+' '+p+(c==='g'?'':' ('+LOC[c][p]+')')}
 function drawMach(){document.body.dataset.m=M;STEP=stepOf(MK());
+ document.querySelectorAll('#kind button').forEach(b=>b.classList.toggle('on',b.dataset.k===K));
  $('stepT').textContent=isDry()?'(наприклад 13:30 і 14:30 = з 13:30 до 15:30). Один слот = 1 год.':'(наприклад 13:30 і 14:30 = з 13:30 до 15:00). Один слот = 30 хв.';
  document.querySelectorAll('#pr button').forEach(b=>{b.querySelector('.nm').textContent=DEV()+' '+b.dataset.p;b.querySelector('.loc').textContent='('+LOC[M][b.dataset.p]+')'});
- document.querySelectorAll('#mach button').forEach(b=>b.classList.toggle('on',b.dataset.m===M));
+ document.querySelectorAll('#mach button').forEach(b=>b.classList.toggle('on',b.dataset.g===G));
  document.querySelectorAll('#pr button').forEach(b=>b.classList.toggle('on',b.dataset.p===P))}
-document.querySelectorAll('#mach button').forEach(b=>b.onclick=()=>{M=b.dataset.m;ls.set('mach',M);pick=null;drawMach();drawSlots()});
+document.querySelectorAll('#mach button').forEach(b=>b.onclick=()=>{setLetter(letterOf(b.dataset.g,K));pick=null;drawMach();drawSlots()});
+document.querySelectorAll('#kind button').forEach(b=>b.onclick=()=>{setLetter(letterOf(G,b.dataset.k));pick=null;drawMach();drawSlots()});
 document.querySelectorAll('#pr button').forEach(b=>b.onclick=()=>{P=b.dataset.p;ls.set('pr',P);pick=null;drawMach();drawSlots()});
 
 $('nm').value=ls.get('nm')||'';
@@ -473,7 +483,7 @@ function drawMine(B){
   go.innerHTML='<b></b><span></span>';
   go.querySelector('b').textContent=(off===0?'Сьогодні':off===1?'Завтра':shortDate(g.dk))+', '+fmt(g.a)+' – '+fmt(g.b);
   go.querySelector('span').textContent=machName(g.mach)+(g.hold?' · резерв: повернеться, якщо '+dev(g.mach)+' звільниться вчасно':'');
-  go.onclick=()=>{if(off>=0&&off<nDays()){sel=off;M=g.mach[0];P=g.mach[1];ls.set('mach',M);ls.set('pr',P);pick=null;lastView='';drawMach();drawDays();drawSlots();$('mach').scrollIntoView({behavior:'smooth'})}};
+  go.onclick=()=>{if(off>=0&&off<nDays()){sel=off;setLetter(g.mach[0]);P=g.mach[1];ls.set('pr',P);pick=null;lastView='';drawMach();drawDays();drawSlots();$('mach').scrollIntoView({behavior:'smooth'})}};
   const x=document.createElement('button');x.className='lnk';x.textContent='Скасувати';x.onclick=()=>askCancel(g);
   row.appendChild(go);row.appendChild(x);l.appendChild(row);
   const di=delayInfo(B,g);
